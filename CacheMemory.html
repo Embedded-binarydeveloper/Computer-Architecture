@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cache Memory — Computer Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0e0e10;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --border: rgba(255,255,255,0.07);
+    --accent: #6c63ff;
+    --accent2: #00d9a3;
+    --accent3: #ff6b6b;
+    --text: #e8e6f0;
+    --muted: #8a8799;
+    --label: #b8b4cc;
+    --code-bg: #1a1a22;
+    --tag-bg: rgba(108,99,255,0.12);
+    --tag-border: rgba(108,99,255,0.3);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 17px;
+    line-height: 1.8;
+    min-height: 100vh;
+  }
+
+  /* Layout */
+  .wrapper { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+  .wide { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  /* Header / Hero */
+  .hero {
+    padding: 80px 0 60px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 700px 400px at 60% 0%, rgba(108,99,255,0.08), transparent 70%);
+    pointer-events: none;
+  }
+  .series-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); background: var(--tag-bg);
+    border: 1px solid var(--tag-border);
+    padding: 4px 12px; border-radius: 100px;
+    margin-bottom: 24px;
+  }
+  .series-tag .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  h1.title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 6vw, 64px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+    background: linear-gradient(135deg, #ffffff 0%, #b8b4cc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle {
+    font-size: 19px; color: var(--label); line-height: 1.6;
+    max-width: 640px; margin-bottom: 36px;
+    font-weight: 300; font-style: italic;
+  }
+  .meta {
+    display: flex; align-items: center; gap: 20px;
+    font-family: 'Syne', sans-serif; font-size: 12px;
+    color: var(--muted); letter-spacing: 0.04em;
+    flex-wrap: wrap;
+  }
+  .meta-sep { opacity: 0.3; }
+
+  /* Nav TOC */
+  .toc-bar {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(14,14,16,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0;
+  }
+  .toc-scroll {
+    display: flex; gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toc-scroll::-webkit-scrollbar { display: none; }
+  .toc-scroll a {
+    font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600;
+    color: var(--muted); text-decoration: none;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 14px 18px;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .toc-scroll a:hover { color: var(--text); border-bottom-color: var(--accent); }
+
+  /* Sections */
+  section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+  section:last-child { border-bottom: none; }
+
+  h2.sec-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px; font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-bottom: 8px;
+    color: #fff;
+  }
+  .sec-num {
+    font-family: 'Syne', sans-serif; font-size: 11px;
+    color: var(--accent); font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px; font-weight: 600;
+    color: var(--label);
+    margin: 36px 0 14px;
+  }
+  p { margin-bottom: 18px; color: var(--label); }
+  strong { color: var(--text); font-weight: 600; }
+  em { color: var(--label); font-style: italic; }
+
+  /* Info callouts */
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: rgba(108,99,255,0.06);
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 24px 0;
+    font-size: 15px;
+    color: var(--label);
+  }
+  .callout.green { border-color: var(--accent2); background: rgba(0,217,163,0.06); }
+  .callout.red { border-color: var(--accent3); background: rgba(255,107,107,0.06); }
+  .callout strong { display: block; margin-bottom: 4px; font-family: 'Syne', sans-serif; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  /* Diagram Cards */
+  .diagram-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 24px;
+    margin: 32px 0;
+    overflow: hidden;
+  }
+  .diagram-label {
+    font-family: 'Syne', sans-serif; font-size: 11px;
+    color: var(--muted); letter-spacing: 0.1em;
+    text-transform: uppercase; margin-bottom: 20px;
+  }
+
+  /* Memory hierarchy pyramid */
+  .pyramid { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; }
+  .pyramid-row {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; position: relative;
+    transition: filter 0.2s;
+    cursor: default;
+  }
+  .pyramid-row:hover { filter: brightness(1.2); }
+  .pyr-label { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; color: #fff; }
+  .pyr-sub { font-size: 11px; color: rgba(255,255,255,0.55); margin-top: 2px; font-family: 'Syne', sans-serif; }
+  .pyr-stats {
+    position: absolute; right: 24px; top: 50%; transform: translateY(-50%);
+    text-align: right;
+    display: none;
+  }
+  @media(min-width: 580px) { .pyr-stats { display: block; } }
+  .pyr-stats span { font-family: 'Syne', sans-serif; font-size: 11px; color: rgba(255,255,255,0.5); display: block; }
+  .pyr-stats b { color: rgba(255,255,255,0.85); }
+
+  /* Code blocks */
+  pre, code {
+    font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 13px;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    overflow-x: auto;
+    margin: 20px 0;
+    color: #c9c5e0;
+    line-height: 1.7;
+  }
+  code { color: var(--accent2); }
+  .kw { color: #ff79c6; }
+  .cm { color: #6272a4; font-style: italic; }
+  .str { color: #f1fa8c; }
+  .num { color: #bd93f9; }
+
+  /* Comparison table */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 20px 0; }
+  .data-table th {
+    font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); text-align: left;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--label); vertical-align: top;
+  }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .tag {
+    display: inline-block;
+    font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 600;
+    padding: 3px 9px; border-radius: 100px;
+    letter-spacing: 0.04em;
+  }
+  .tag.fast { background: rgba(0,217,163,0.12); color: var(--accent2); border: 1px solid rgba(0,217,163,0.25); }
+  .tag.slow { background: rgba(255,107,107,0.12); color: var(--accent3); border: 1px solid rgba(255,107,107,0.25); }
+  .tag.med { background: var(--tag-bg); color: var(--accent); border: 1px solid var(--tag-border); }
+
+  /* Cache sim */
+  .sim-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin: 28px 0; }
+  .sim-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .sim-controls input[type=text] {
+    background: var(--code-bg); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px;
+    padding: 8px 14px; font-size: 14px; font-family: 'SF Mono', monospace;
+    flex: 1; min-width: 180px;
+  }
+  .sim-controls input:focus { outline: none; border-color: var(--accent); }
+  .sim-btn {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 8px; padding: 9px 20px;
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+    cursor: pointer; letter-spacing: 0.04em;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .sim-btn:hover { opacity: 0.88; }
+  .sim-btn:active { transform: scale(0.97); }
+  .sim-btn.secondary { background: var(--surface2); color: var(--label); border: 1px solid var(--border); }
+  .cache-slots { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .cache-slot {
+    width: 60px; height: 52px;
+    border-radius: 8px; border: 1.5px solid var(--border);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 11px;
+    transition: all 0.3s;
+    position: relative;
+  }
+  .cache-slot .slot-label { color: var(--muted); font-size: 10px; }
+  .cache-slot .slot-val { color: var(--text); font-size: 15px; font-weight: 700; }
+  .cache-slot.hit { border-color: var(--accent2); background: rgba(0,217,163,0.1); }
+  .cache-slot.miss { border-color: var(--accent3); background: rgba(255,107,107,0.1); }
+  .cache-slot.fill { border-color: var(--accent); background: rgba(108,99,255,0.12); }
+  .cache-slot.empty .slot-val { color: var(--muted); }
+  .sim-log { font-family: 'SF Mono', monospace; font-size: 12px; color: var(--muted); height: 80px; overflow-y: auto; line-height: 1.8; }
+  .sim-stats { display: flex; gap: 24px; margin-top: 16px; }
+  .stat-box { text-align: center; }
+  .stat-box .sv { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700; }
+  .stat-box .sl { font-size: 11px; color: var(--muted); font-family: 'Syne', sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
+  .sv.green { color: var(--accent2); }
+  .sv.red { color: var(--accent3); }
+  .sv.purple { color: var(--accent); }
+
+  /* Mapping visual */
+  .mapping-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px; margin: 24px 0;
+  }
+  .map-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 18px;
+  }
+  .map-card h4 { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .map-card p { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.6; }
+  .map-badge {
+    display: inline-block; margin-bottom: 10px;
+    font-family: 'Syne', sans-serif; font-size: 10px; font-weight: 700;
+    padding: 3px 8px; border-radius: 4px; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+
+  /* Policy cards */
+  .policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 20px 0; }
+  .policy-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 16px;
+  }
+  .policy-card .icon { font-size: 22px; margin-bottom: 10px; }
+  .policy-card h4 { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .policy-card p { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0; }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 48px 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-family: 'Syne', sans-serif;
+  }
+  .next-article {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 24px;
+    text-decoration: none; color: var(--text);
+    transition: border-color 0.2s, background 0.2s;
+    margin-bottom: 32px;
+  }
+  .next-article:hover { border-color: var(--accent); background: rgba(108,99,255,0.06); }
+  .next-article .arr { font-size: 20px; color: var(--accent); }
+  .next-article .na-label { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .next-article .na-title { font-size: 16px; font-weight: 600; font-family: 'Syne', sans-serif; }
+
+  /* Responsive */
+  @media(max-width: 600px) {
+    h1.title { font-size: 36px; }
+    .toc-scroll a { font-size: 11px; padding: 12px 12px; }
+    .pyramid-row .pyr-stats { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="wrapper">
+    <div class="series-tag"><span class="dot"></span> Computer Architecture Series — Part 1</div>
+    <h1 class="title">Cache Memory</h1>
+    <p class="subtitle">The invisible speedster between your CPU and RAM — how it works, why it matters, and what happens when it doesn't.</p>
+    <div class="meta">
+      <span>Computer Architecture</span>
+      <span class="meta-sep">•</span>
+      <span>Deep Dive</span>
+      <span class="meta-sep">•</span>
+      <span>~20 min read</span>
+    </div>
+  </div>
+</div>
+
+<!-- TOC nav -->
+<nav class="toc-bar">
+  <div class="wide">
+    <div class="toc-scroll">
+      <a href="#intro">Introduction</a>
+      <a href="#hierarchy">Memory Hierarchy</a>
+      <a href="#concepts">Core Concepts</a>
+      <a href="#types">Cache Levels</a>
+      <a href="#mapping">Mapping</a>
+      <a href="#replacement">Replacement</a>
+      <a href="#write">Write Policies</a>
+      <a href="#coherence">Coherence</a>
+      <a href="#performance">Performance</a>
+    </div>
+  </div>
+</nav>
+
+<!-- 1. Introduction -->
+<section id="intro">
+  <div class="wrapper">
+    <div class="sec-num">01 — Introduction</div>
+    <h2 class="sec-title">What is Cache Memory?</h2>
+    <p>When a CPU needs data, it asks RAM. RAM is fine — it holds gigabytes of data and is reasonably fast. But <strong>"reasonably fast"</strong> and "fast enough for a modern processor" are two very different things. Today's CPUs can execute billions of instructions per second, yet a round-trip to RAM takes hundreds of nanoseconds — enough time for the CPU to idle through hundreds of wasted cycles.</p>
+    <p>This gap is known as the <strong>memory wall</strong>, and cache memory is the solution engineers devised to bridge it.</p>
+    <div class="callout">
+      <strong>🧠 Key Definition</strong>
+      <strong>Cache memory</strong> is a small, ultra-fast type of volatile memory placed between the CPU and main memory (RAM). It stores copies of the data and instructions that the CPU is <em>most likely to use next</em>, dramatically reducing average memory access time.
+    </div>
+    <p>Cache is built using <strong>SRAM (Static RAM)</strong> — a technology far faster and more expensive than the DRAM used in main memory. While a modern CPU might have 8–64 MB of cache on-chip, the system RAM holds 8–128 GB. This size asymmetry is the whole point: cache is small because it needs to be fast, and it's only useful because of the <em>principle of locality</em>.</p>
+    <h3>The Principle of Locality</h3>
+    <p>Programs are not random. They tend to reuse the same data and instructions in predictable patterns. Cache exploits this through two closely related phenomena:</p>
+    <div class="mapping-grid" style="grid-template-columns:1fr 1fr; margin-top:0;">
+      <div class="map-card" style="border-color: rgba(108,99,255,0.3);">
+        <div class="map-badge" style="background:rgba(108,99,255,0.15);color:var(--accent);">Temporal</div>
+        <h4>Temporal Locality</h4>
+        <p>If a memory location was accessed recently, it will likely be accessed again soon. Example: loop counters, frequently called functions.</p>
+      </div>
+      <div class="map-card" style="border-color: rgba(0,217,163,0.3);">
+        <div class="map-badge" style="background:rgba(0,217,163,0.12);color:var(--accent2);">Spatial</div>
+        <h4>Spatial Locality</h4>
+        <p>If a location was accessed, nearby locations will likely be accessed soon. Example: array traversals, sequential instruction fetch.</p>
+      </div>
+    </div>
+    <p>Cache exploits both: by keeping recently-used data warm (temporal), and by loading entire <strong>cache lines</strong> (typically 64 bytes) at once so neighbouring data is ready (spatial).</p>
+  </div>
+</section>
+
+<!-- 2. Memory Hierarchy -->
+<section id="hierarchy">
+  <div class="wrapper">
+    <div class="sec-num">02 — Memory Hierarchy</div>
+    <h2 class="sec-title">The Memory Hierarchy</h2>
+    <p>Modern computer systems organise memory in a layered hierarchy. Each layer trades size for speed. Cache sits at the fast, small end — closest to the CPU.</p>
+    <div class="diagram-card">
+      <div class="diagram-label">Figure 1 — Memory hierarchy pyramid (click layers to explore)</div>
+      <div class="pyramid" id="pyramid">
+        <div class="pyramid-row" style="width:18%;height:52px;background:rgba(108,99,255,0.8);box-shadow:0 0 20px rgba(108,99,255,0.4);" onclick="showLayer('reg')">
+          <div style="text-align:center;">
+            <div class="pyr-label">Registers</div>
+          </div>
+          <div class="pyr-stats"><span><b>~32–256</b> bytes</span><span><b>&lt;1 ns</b></span></div>
+        </div>
+        <div class="pyramid-row" style="width:30%;height:52px;background:rgba(108,99,255,0.55);" onclick="showLayer('l1')">
+          <div style="text-align:center;">
+            <div class="pyr-label">L1 Cache</div>
+          </div>
+          <div class="pyr-stats"><span><b>32–64 KB</b></span><span><b>~1 ns</b></span></div>
+        </div>
+        <div class="pyramid-row" style="width:42%;height:52px;background:rgba(108,99,255,0.38);" onclick="showLayer('l2')">
+          <div style="text-align:center;">
+            <div class="pyr-label">L2 Cache</div>
+          </div>
+          <div class="pyr-stats"><span><b>256 KB – 2 MB</b></span><span><b>~4 ns</b></span></div>
+        </div>
+        <div class="pyramid-row" style="width:54%;height:52px;background:rgba(108,99,255,0.22);" onclick="showLayer('l3')">
+          <div style="text-align:center;">
+            <div class="pyr-label">L3 Cache</div>
+          </div>
+          <div class="pyr-stats"><span><b>4 – 64 MB</b></span><span><b>~10–40 ns</b></span></div>
+        </div>
+        <div class="pyramid-row" style="width:68%;height:52px;background:rgba(0,217,163,0.18);" onclick="showLayer('ram')">
+          <div style="text-align:center;">
+            <div class="pyr-label">Main Memory (RAM)</div>
+          </div>
+          <div class="pyr-stats"><span><b>8 – 128 GB</b></span><span><b>~60–100 ns</b></span></div>
+        </div>
+        <div class="pyramid-row" style="width:82%;height:52px;background:rgba(255,107,107,0.18);" onclick="showLayer('ssd')">
+          <div style="text-align:center;">
+            <div class="pyr-label">SSD / NVMe</div>
+          </div>
+          <div class="pyr-stats"><span><b>256 GB – 4 TB</b></span><span><b>~100 µs</b></span></div>
+        </div>
+        <div class="pyramid-row" style="width:96%;height:52px;background:rgba(255,107,107,0.1);border:1px solid rgba(255,107,107,0.2);" onclick="showLayer('hdd')">
+          <div style="text-align:center;">
+            <div class="pyr-label">HDD / Network Storage</div>
+          </div>
+          <div class="pyr-stats"><span><b>TBs</b></span><span><b>~10 ms+</b></span></div>
+        </div>
+      </div>
+      <div id="layer-info" style="margin-top:16px;font-size:13px;color:var(--muted);font-family:'Syne',sans-serif;min-height:20px;text-align:center;transition:opacity 0.3s;"></div>
+    </div>
+    <p>The hierarchy follows a simple rule: the closer to the CPU, the <strong>faster and smaller</strong>. When the CPU needs data, it searches the hierarchy from top to bottom, stopping at the first level where the data is found. This is called a <strong>cache hit</strong>.</p>
+  </div>
+</section>
+
+<!-- 3. Core Concepts -->
+<section id="concepts">
+  <div class="wrapper">
+    <div class="sec-num">03 — Core Concepts</div>
+    <h2 class="sec-title">Cache Hit, Miss, and Line</h2>
+
+    <h3>Cache Hit vs. Miss</h3>
+    <p>Every time the CPU accesses memory, one of two things happens:</p>
+    <table class="data-table">
+      <thead><tr><th>Event</th><th>What Happens</th><th>Latency</th><th>Speed</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Cache Hit</strong></td>
+          <td>Requested data is found in cache. Served immediately.</td>
+          <td>1–40 ns</td>
+          <td><span class="tag fast">Fast</span></td>
+        </tr>
+        <tr>
+          <td><strong>Cache Miss</strong></td>
+          <td>Data not in cache. Must fetch from lower level (RAM/disk).</td>
+          <td>60–10,000,000 ns</td>
+          <td><span class="tag slow">Slow</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p>The ratio of hits to total accesses is the <strong>hit rate</strong> — one of the most important metrics in cache design. A 99% hit rate means only 1 in 100 accesses goes to RAM. Even a 90% rate can severely impact performance on memory-intensive workloads.</p>
+    <div class="callout green">
+      <strong>📐 Formula</strong>
+      <strong>Average Memory Access Time (AMAT)</strong> = Hit Time + (Miss Rate × Miss Penalty)<br/>
+      Example: Hit time = 2ns, Miss rate = 5%, Miss penalty = 100ns → <em>AMAT = 2 + 0.05 × 100 = 7ns</em>
+    </div>
+
+    <h3>Cache Lines (Cache Blocks)</h3>
+    <p>Data is not transferred byte-by-byte between levels of the hierarchy. Instead, memory is divided into fixed-size chunks called <strong>cache lines</strong> (or cache blocks). When a cache miss occurs, the entire cache line containing the missed address is fetched into cache.</p>
+    <p>Typical cache line sizes are <strong>32, 64, or 128 bytes</strong>. Intel x86 CPUs have used 64-byte cache lines since the Pentium 4. This exploits spatial locality — if you access element <code>arr[0]</code>, elements <code>arr[1]</code> through <code>arr[7]</code> (in a 64-byte line with 8-byte doubles) also land in cache for free.</p>
+
+    <!-- Interactive simulator -->
+    <h3>Interactive: LRU Cache Simulator</h3>
+    <p>Enter memory addresses below (integers, space separated) to see how a 4-slot LRU cache behaves. Watch hits and misses in real time.</p>
+    <div class="sim-wrap">
+      <div class="sim-controls">
+        <input type="text" id="addr-input" placeholder="e.g.  1 2 3 4 1 5 1 2 6 1 2 3" value="1 2 3 4 1 5 1 2 6 1 2 3"/>
+        <button class="sim-btn" onclick="runSim()">Run</button>
+        <button class="sim-btn secondary" onclick="resetSim()">Reset</button>
+      </div>
+      <div class="cache-slots" id="cache-display">
+        <div class="cache-slot empty"><span class="slot-label">Slot 0</span><span class="slot-val">—</span></div>
+        <div class="cache-slot empty"><span class="slot-label">Slot 1</span><span class="slot-val">—</span></div>
+        <div class="cache-slot empty"><span class="slot-label">Slot 2</span><span class="slot-val">—</span></div>
+        <div class="cache-slot empty"><span class="slot-label">Slot 3</span><span class="slot-val">—</span></div>
+      </div>
+      <div class="sim-log" id="sim-log">Enter addresses above and click Run.</div>
+      <div class="sim-stats">
+        <div class="stat-box"><div class="sv green" id="hit-count">0</div><div class="sl">Hits</div></div>
+        <div class="stat-box"><div class="sv red" id="miss-count">0</div><div class="sl">Misses</div></div>
+        <div class="stat-box"><div class="sv purple" id="hit-rate">—</div><div class="sl">Hit Rate</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Cache Levels -->
+<section id="types">
+  <div class="wrapper">
+    <div class="sec-num">04 — Cache Levels</div>
+    <h2 class="sec-title">L1, L2, and L3 Cache</h2>
+    <p>Modern processors use a multi-level cache hierarchy, with each level serving as a backstop for the one above it.</p>
+    <table class="data-table">
+      <thead><tr><th>Level</th><th>Size</th><th>Latency</th><th>Shared?</th><th>Location</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>L1</strong></td>
+          <td>32–64 KB</td>
+          <td>1–4 cycles (~1ns)</td>
+          <td>Per core</td>
+          <td>On-die, per-core</td>
+          <td>Fastest possible access; split into L1-I (instructions) and L1-D (data)</td>
+        </tr>
+        <tr>
+          <td><strong>L2</strong></td>
+          <td>256 KB – 4 MB</td>
+          <td>4–12 cycles (~4ns)</td>
+          <td>Per core (usually)</td>
+          <td>On-die, per-core</td>
+          <td>Buffer between L1 and L3; unified (data + instructions)</td>
+        </tr>
+        <tr>
+          <td><strong>L3</strong></td>
+          <td>4 – 64+ MB</td>
+          <td>30–60 cycles (~10–40ns)</td>
+          <td>All cores</td>
+          <td>On-die, shared</td>
+          <td>Last line of defence before main memory; enables inter-core data sharing</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <strong>🔬 Real World Example</strong>
+      Apple M3 Pro (2023): L1 = 192KB per performance core, L2 = 16MB per cluster, L3 (SLC) = 24MB shared. Intel Core i9-14900K: L1 = 80KB, L2 = 2MB/core, L3 = 36MB shared.
+    </div>
+    <h3>Inclusive vs. Exclusive Cache</h3>
+    <p>How do the levels relate to each other? There are two common approaches:</p>
+    <div class="mapping-grid">
+      <div class="map-card">
+        <div class="map-badge" style="background:rgba(108,99,255,0.15);color:var(--accent);">Inclusive</div>
+        <h4>Inclusive Cache</h4>
+        <p>Everything in L1 is also in L2 and L3. Simpler coherency management. Wastes space — same data at multiple levels. Used by Intel.</p>
+      </div>
+      <div class="map-card">
+        <div class="map-badge" style="background:rgba(0,217,163,0.12);color:var(--accent2);">Exclusive</div>
+        <h4>Exclusive Cache</h4>
+        <p>Each level contains unique data not in other levels. Better space utilisation. More complex eviction logic. Used by some AMD designs.</p>
+      </div>
+      <div class="map-card">
+        <div class="map-badge" style="background:rgba(255,107,107,0.12);color:var(--accent3);">Non-inclusive</div>
+        <h4>Non-inclusive/Non-exclusive</h4>
+        <p>Data may or may not exist at multiple levels. Flexible. Used in many modern SoC designs including ARM processors.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Mapping -->
+<section id="mapping">
+  <div class="wrapper">
+    <div class="sec-num">05 — Cache Mapping</div>
+    <h2 class="sec-title">Cache Mapping Techniques</h2>
+    <p>The cache controller must decide <em>where</em> a given memory block lives in cache. This is the <strong>cache mapping problem</strong>. There are three fundamental approaches.</p>
+
+    <!-- SVG Mapping Diagram -->
+    <div class="diagram-card">
+      <div class="diagram-label">Figure 2 — The three cache mapping strategies</div>
+      <svg width="100%" viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- Labels top -->
+        <text x="107" y="28" text-anchor="middle" font-family="Syne,sans-serif" font-size="13" font-weight="700" fill="#ffffff">Direct Mapped</text>
+        <text x="107" y="44" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">1 possible slot</text>
+
+        <text x="340" y="28" text-anchor="middle" font-family="Syne,sans-serif" font-size="13" font-weight="700" fill="#ffffff">Fully Associative</text>
+        <text x="340" y="44" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">any slot</text>
+
+        <text x="573" y="28" text-anchor="middle" font-family="Syne,sans-serif" font-size="13" font-weight="700" fill="#ffffff">Set Associative</text>
+        <text x="573" y="44" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">1 set, any way</text>
+
+        <!-- Direct: memory blocks (left) -->
+        <rect x="20" y="58" width="50" height="24" rx="4" fill="rgba(108,99,255,0.3)" stroke="rgba(108,99,255,0.6)" stroke-width="0.5"/>
+        <text x="45" y="74" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#c9c5e0">Addr 0</text>
+        <rect x="20" y="86" width="50" height="24" rx="4" fill="rgba(108,99,255,0.2)" stroke="rgba(108,99,255,0.4)" stroke-width="0.5"/>
+        <text x="45" y="102" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#c9c5e0">Addr 4</text>
+        <rect x="20" y="114" width="50" height="24" rx="4" fill="rgba(108,99,255,0.15)" stroke="rgba(108,99,255,0.3)" stroke-width="0.5"/>
+        <text x="45" y="130" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#c9c5e0">Addr 8</text>
+        <!-- arrows direct -->
+        <line x1="70" y1="70" x2="116" y2="70" stroke="#6c63ff" stroke-width="1" marker-end="url(#arr2)"/>
+        <line x1="70" y1="98" x2="116" y2="70" stroke="#6c63ff" stroke-width="1" marker-end="url(#arr2)"/>
+        <line x1="70" y1="126" x2="116" y2="70" stroke="#ff6b6b" stroke-width="1" stroke-dasharray="3 2" marker-end="url(#arr2)"/>
+        <!-- cache slots direct -->
+        <rect x="118" y="58" width="50" height="24" rx="4" fill="rgba(0,217,163,0.15)" stroke="rgba(0,217,163,0.4)" stroke-width="1"/>
+        <text x="143" y="74" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">Slot 0</text>
+        <rect x="118" y="86" width="50" height="24" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+        <text x="143" y="102" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Slot 1</text>
+        <rect x="118" y="114" width="50" height="24" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+        <text x="143" y="130" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Slot 2</text>
+        <!-- conflict label -->
+        <text x="107" y="165" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#ff6b6b">⚠ conflict miss</text>
+
+        <!-- Fully Assoc: memory blocks (middle) -->
+        <rect x="258" y="58" width="50" height="24" rx="4" fill="rgba(108,99,255,0.3)" stroke="rgba(108,99,255,0.6)" stroke-width="0.5"/>
+        <text x="283" y="74" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#c9c5e0">Any block</text>
+        <!-- arrows to all slots -->
+        <line x1="308" y1="70" x2="350" y2="66" stroke="#6c63ff" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <line x1="308" y1="70" x2="350" y2="94" stroke="#6c63ff" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <line x1="308" y1="70" x2="350" y2="122" stroke="#6c63ff" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <line x1="308" y1="70" x2="350" y2="150" stroke="#6c63ff" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <!-- cache slots FA -->
+        <rect x="352" y="54" width="50" height="24" rx="4" fill="rgba(0,217,163,0.15)" stroke="rgba(0,217,163,0.4)" stroke-width="1"/>
+        <text x="377" y="70" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">Slot 0</text>
+        <rect x="352" y="82" width="50" height="24" rx="4" fill="rgba(0,217,163,0.15)" stroke="rgba(0,217,163,0.4)" stroke-width="1"/>
+        <text x="377" y="98" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">Slot 1</text>
+        <rect x="352" y="110" width="50" height="24" rx="4" fill="rgba(0,217,163,0.15)" stroke="rgba(0,217,163,0.4)" stroke-width="1"/>
+        <text x="377" y="126" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">Slot 2</text>
+        <rect x="352" y="138" width="50" height="24" rx="4" fill="rgba(0,217,163,0.15)" stroke="rgba(0,217,163,0.4)" stroke-width="1"/>
+        <text x="377" y="154" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">Slot 3</text>
+        <text x="340" y="192" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">✓ flexible, no conflicts</text>
+
+        <!-- Set Assoc -->
+        <rect x="493" y="58" width="50" height="24" rx="4" fill="rgba(108,99,255,0.3)" stroke="rgba(108,99,255,0.6)" stroke-width="0.5"/>
+        <text x="518" y="70" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#c9c5e0">Block A</text>
+        <rect x="493" y="86" width="50" height="24" rx="4" fill="rgba(108,99,255,0.2)" stroke="rgba(108,99,255,0.4)" stroke-width="0.5"/>
+        <text x="518" y="102" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#c9c5e0">Block B</text>
+        <!-- arrows to set -->
+        <line x1="543" y1="70" x2="580" y2="66" stroke="#6c63ff" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <line x1="543" y1="70" x2="580" y2="94" stroke="#6c63ff" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <line x1="543" y1="98" x2="580" y2="66" stroke="#efaa23" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <line x1="543" y1="98" x2="580" y2="94" stroke="#efaa23" stroke-width="0.8" marker-end="url(#arr2)"/>
+        <!-- Set box -->
+        <rect x="570" y="48" width="70" height="80" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(108,99,255,0.4)" stroke-width="1"/>
+        <text x="605" y="64" text-anchor="middle" font-family="Syne,sans-serif" font-size="10" fill="#8a8799">Set 0</text>
+        <rect x="578" y="68" width="54" height="22" rx="4" fill="rgba(0,217,163,0.15)" stroke="rgba(0,217,163,0.3)" stroke-width="0.5"/>
+        <text x="605" y="83" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">Way 0</text>
+        <rect x="578" y="94" width="54" height="22" rx="4" fill="rgba(0,217,163,0.15)" stroke="rgba(0,217,163,0.3)" stroke-width="0.5"/>
+        <text x="605" y="109" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#00d9a3">Way 1</text>
+        <text x="573" y="165" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#b8b4cc">✓ best of both worlds</text>
+
+        <!-- Bottom dividers -->
+        <line x1="214" y1="55" x2="214" y2="210" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+        <line x1="447" y1="55" x2="447" y2="210" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+
+        <!-- Summary row -->
+        <rect x="20" y="220" width="194" height="90" rx="10" fill="rgba(255,107,107,0.07)" stroke="rgba(255,107,107,0.2)" stroke-width="0.5"/>
+        <text x="117" y="242" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#ff6b6b">Direct Mapped</text>
+        <text x="117" y="261" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Simple hardware</text>
+        <text x="117" y="278" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Prone to conflict misses</text>
+        <text x="117" y="295" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">1-way associativity</text>
+
+        <rect x="233" y="220" width="214" height="90" rx="10" fill="rgba(0,217,163,0.07)" stroke="rgba(0,217,163,0.2)" stroke-width="0.5"/>
+        <text x="340" y="242" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#00d9a3">Fully Associative</text>
+        <text x="340" y="261" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">No conflict misses</text>
+        <text x="340" y="278" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Expensive — parallel compare</text>
+        <text x="340" y="295" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Only for small TLBs</text>
+
+        <rect x="466" y="220" width="194" height="90" rx="10" fill="rgba(108,99,255,0.07)" stroke="rgba(108,99,255,0.2)" stroke-width="0.5"/>
+        <text x="563" y="242" text-anchor="middle" font-family="Syne,sans-serif" font-size="12" font-weight="700" fill="#b8b4cc">Set Associative</text>
+        <text x="563" y="261" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Balanced flexibility</text>
+        <text x="563" y="278" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Fewer conflict misses</text>
+        <text x="563" y="295" text-anchor="middle" font-family="Syne,sans-serif" font-size="11" fill="#8a8799">Used in all modern CPUs</text>
+      </svg>
+    </div>
+
+    <h3>Cache Address Breakdown</h3>
+    <p>For an N-way set-associative cache, a memory address is broken into three fields:</p>
+    <pre><span class="cm">// N-way Set Associative: address fields</span>
+Address = [ <span class="kw">Tag</span> | <span class="kw">Set Index</span> | <span class="kw">Block Offset</span> ]
+
+<span class="cm">// If cache has S sets, B bytes per line, and N ways:</span>
+Block Offset  = log₂(B)   <span class="cm">// selects byte within line</span>
+Set Index     = log₂(S)   <span class="cm">// selects which set</span>
+Tag           = remaining  <span class="cm">// identifies which block is in the set</span>
+
+<span class="cm">// Example: 32-bit address, 64B lines, 256 sets, 4-way</span>
+Offset = <span class="num">6</span> bits  (log₂ 64)
+Index  = <span class="num">8</span> bits  (log₂ 256)
+Tag    = <span class="num">18</span> bits (32 - 6 - 8)</pre>
+
+    <div class="callout">
+      <strong>💡 Real World</strong>
+      Most modern CPU caches are <strong>8-way or 16-way set associative</strong>. Intel's Skylake uses 8-way for L1 data cache, 4-way for L1 instruction cache, 4-way for L2, and 16-way for L3. Apple Silicon caches tend to be 12-way or higher.
+    </div>
+  </div>
+</section>
+
+<!-- 6. Replacement Policies -->
+<section id="replacement">
+  <div class="wrapper">
+    <div class="sec-num">06 — Replacement Policies</div>
+    <h2 class="sec-title">Cache Replacement Policies</h2>
+    <p>When a cache miss occurs and all ways in the target set are full, one existing line must be <strong>evicted</strong> to make room. Which one? That's the job of the replacement policy.</p>
+    <div class="policy-grid">
+      <div class="policy-card" style="border-color:rgba(108,99,255,0.3);">
+        <div class="icon">🕐</div>
+        <h4>LRU — Least Recently Used</h4>
+        <p>Evict the line that was accessed the longest time ago. Best hit rate in most workloads. Requires tracking usage timestamps. Used by most modern CPUs (often approximated).</p>
+      </div>
+      <div class="policy-card" style="border-color:rgba(0,217,163,0.3);">
+        <div class="icon">🔢</div>
+        <h4>FIFO — First In, First Out</h4>
+        <p>Evict the line that has been in cache the longest, regardless of recent usage. Simpler to implement. Can perform worse than LRU in loops that cycle data.</p>
+      </div>
+      <div class="policy-card" style="border-color:rgba(255,107,107,0.3);">
+        <div class="icon">🎲</div>
+        <h4>Random</h4>
+        <p>Pick a victim at random. Surprisingly competitive with LRU in hardware experiments. No state tracking needed. Used in ARM's VIVT caches and some GPU caches.</p>
+      </div>
+      <div class="policy-card" style="border-color:rgba(239,170,35,0.3);">
+        <div class="icon">📊</div>
+        <h4>LFU — Least Frequently Used</h4>
+        <p>Evict the line accessed fewest times. Good for skewed access patterns but requires frequency counters per line. Rare in hardware due to area cost.</p>
+      </div>
+      <div class="policy-card" style="border-color:rgba(108,99,255,0.3);">
+        <div class="icon">🔮</div>
+        <h4>Optimal (Bélády's)</h4>
+        <p>Evict the line that will be used furthest in the future. Provably optimal — but requires future knowledge. Used only as a theoretical benchmark.</p>
+      </div>
+      <div class="policy-card" style="border-color:rgba(0,217,163,0.3);">
+        <div class="icon">🧠</div>
+        <h4>Pseudo-LRU</h4>
+        <p>Approximates LRU using a binary tree of bits per set. Common in real hardware — Intel uses a PLRU variant called "tree-PLRU" in most of its caches.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Write Policies -->
+<section id="write">
+  <div class="wrapper">
+    <div class="sec-num">07 — Write Policies</div>
+    <h2 class="sec-title">Write Policies</h2>
+    <p>When the CPU writes data, the cache must decide how to propagate that write to main memory. There are two core strategies:</p>
+
+    <div class="mapping-grid" style="grid-template-columns:1fr 1fr;">
+      <div class="map-card" style="border-color:rgba(0,217,163,0.4);">
+        <div class="map-badge" style="background:rgba(0,217,163,0.12);color:var(--accent2);">Write-Through</div>
+        <h4>Write-Through</h4>
+        <p>Every write to cache is <em>immediately</em> propagated to main memory. Cache and RAM always stay in sync. Simple, but generates bus traffic on every write. Often paired with a <strong>write buffer</strong> to avoid stalling.</p>
+      </div>
+      <div class="map-card" style="border-color:rgba(108,99,255,0.4);">
+        <div class="map-badge" style="background:rgba(108,99,255,0.12);color:var(--accent);">Write-Back</div>
+        <h4>Write-Back</h4>
+        <p>Write only updates the cache line. RAM is updated only when the line is <em>evicted</em>. Requires a <strong>dirty bit</strong> per line to track whether it differs from RAM. Faster — most modern CPUs use this.</p>
+      </div>
+    </div>
+
+    <h3>Write Miss Policies</h3>
+    <p>What happens if a write targets a location <em>not</em> in cache?</p>
+    <table class="data-table">
+      <thead><tr><th>Policy</th><th>Behaviour</th><th>Paired With</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Write-Allocate</strong></td>
+          <td>Load the missed block into cache, then write to it.</td>
+          <td>Write-Back (typical)</td>
+        </tr>
+        <tr>
+          <td><strong>No-Write-Allocate</strong></td>
+          <td>Write directly to RAM, do not allocate a cache line.</td>
+          <td>Write-Through (typical)</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <strong>⚡ Dirty Bit</strong>
+      In write-back caches, each cache line has a <strong>dirty bit</strong> (also called modified bit). When set, it means the cache line has been written to and differs from main memory. Only dirty lines need to be written back on eviction — clean lines can simply be discarded.
+    </div>
+  </div>
+</section>
+
+<!-- 8. Cache Coherence -->
+<section id="coherence">
+  <div class="wrapper">
+    <div class="sec-num">08 — Cache Coherence</div>
+    <h2 class="sec-title">Cache Coherence in Multi-Core Systems</h2>
+    <p>In a multi-core processor, each core has its own L1 (and often L2) cache. If two cores each cache the same memory location and one writes to it, the other core's cached copy becomes <strong>stale</strong>. This is the cache coherence problem.</p>
+    <div class="callout red">
+      <strong>⚠️ Coherence Problem</strong>
+      Core 0 reads address 0x1000 → loads into its L1. Core 1 writes to 0x1000 → updates its L1. Now Core 0's cache holds outdated data. Without a coherence protocol, computations would silently produce wrong results.
+    </div>
+    <h3>MESI Protocol</h3>
+    <p>The most widely used cache coherence protocol is <strong>MESI</strong> (Modified, Exclusive, Shared, Invalid). Every cache line is tagged with one of four states:</p>
+    <table class="data-table">
+      <thead><tr><th>State</th><th>Meaning</th><th>Write Allowed?</th><th>Matches RAM?</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag fast">M — Modified</span></td><td>Only in this cache, has been written. Dirty.</td><td>Yes</td><td>No (dirty)</td></tr>
+        <tr><td><span class="tag med">E — Exclusive</span></td><td>Only in this cache, not yet written. Clean.</td><td>Yes (silent)</td><td>Yes</td></tr>
+        <tr><td><span class="tag" style="background:rgba(255,255,255,0.08);color:#b8b4cc;border:1px solid rgba(255,255,255,0.15);">S — Shared</span></td><td>Present in multiple caches. Clean.</td><td>Only after invalidating others</td><td>Yes</td></tr>
+        <tr><td><span class="tag slow">I — Invalid</span></td><td>Cache line is not valid / not present.</td><td>No</td><td>N/A</td></tr>
+      </tbody>
+    </table>
+    <p>When a core wants to write to a Shared line, it broadcasts an <strong>invalidation message</strong> on the bus, forcing all other cores to mark their copies as Invalid. This ensures only one Modified copy exists at any time — the <strong>single-writer invariant</strong>.</p>
+    <div class="callout">
+      <strong>🔗 Variants</strong>
+      MESI variants include <strong>MOESI</strong> (adds Owned state to avoid unnecessary write-backs), <strong>MESIF</strong> (Intel — adds Forward state to designate a responder), and <strong>MERSI</strong> used in AMD's HyperTransport. All share the core invalidation idea.
+    </div>
+    <h3>False Sharing — A Silent Killer</h3>
+    <p>Even if two cores access <em>different variables</em>, if those variables share the same 64-byte cache line, writes from one core will still invalidate the other's copy. This is called <strong>false sharing</strong> and can cause dramatic performance degradation in parallel code.</p>
+    <pre><span class="cm">// False sharing example in C++</span>
+<span class="kw">struct</span> Counter {
+    <span class="kw">int</span> a;  <span class="cm">// Core 0 writes this</span>
+    <span class="kw">int</span> b;  <span class="cm">// Core 1 writes this</span>
+    <span class="cm">// They're 4 bytes apart — same cache line! Coherence traffic explodes.</span>
+};
+
+<span class="cm">// Fix: pad to separate cache lines</span>
+<span class="kw">struct</span> Counter {
+    <span class="kw">int</span> a;
+    <span class="kw">char</span> pad[<span class="num">60</span>]; <span class="cm">// push b to next cache line</span>
+    <span class="kw">int</span> b;
+};</pre>
+  </div>
+</section>
+
+<!-- 9. Performance -->
+<section id="performance">
+  <div class="wrapper">
+    <div class="sec-num">09 — Performance & Optimisation</div>
+    <h2 class="sec-title">Cache Performance & Software Optimisation</h2>
+    <p>Cache is not just a hardware concern — software structure profoundly affects cache behaviour. Here are the most impactful techniques:</p>
+
+    <h3>Locality-Friendly Data Layout</h3>
+    <pre><span class="cm">// Bad: Array of Structs (AoS) — poor cache use for per-field loops</span>
+<span class="kw">struct</span> Particle { <span class="kw">float</span> x, y, z, mass; };
+Particle particles[<span class="num">1000</span>];
+
+<span class="cm">// Good: Struct of Arrays (SoA) — x values are contiguous, one cache line = 16 floats</span>
+<span class="kw">struct</span> Particles {
+    <span class="kw">float</span> x[<span class="num">1000</span>], y[<span class="num">1000</span>], z[<span class="num">1000</span>], mass[<span class="num">1000</span>];
+};</pre>
+
+    <h3>Cache-Oblivious Algorithms</h3>
+    <p>Algorithms like <strong>tiled matrix multiplication</strong> divide matrices into blocks that fit in cache, reducing miss rate from O(N³) to O(N³/B) relative to block size B. Libraries like BLAS and FFTW use extensive cache tiling.</p>
+
+    <h3>Hardware Prefetching</h3>
+    <p>Modern CPUs have dedicated <strong>prefetch hardware</strong> that detects strided access patterns (like iterating an array) and proactively loads upcoming cache lines before they're needed. Software can also issue explicit prefetch hints:</p>
+    <pre><span class="cm">// x86 intrinsic — prefetch into L1, T0 = temporal locality hint</span>
+_mm_prefetch((char*)&data[i + <span class="num">16</span>], _MM_HINT_T0);</pre>
+
+    <h3>Cache Miss Classification (3Cs)</h3>
+    <table class="data-table">
+      <thead><tr><th>Type</th><th>Cause</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Compulsory (cold)</strong></td><td>First-ever access to a block</td><td>Prefetch; larger blocks</td></tr>
+        <tr><td><strong>Capacity</strong></td><td>Working set too large for cache</td><td>Block/tile algorithm; reduce footprint</td></tr>
+        <tr><td><strong>Conflict</strong></td><td>Multiple blocks map to same set</td><td>Higher associativity; data padding</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout green">
+      <strong>🚀 Rule of Thumb</strong>
+      Cache-friendly code often means writing <em>boring</em> sequential access patterns. Jumping around in memory (pointer chasing in linked lists, random access in hash tables) is the enemy of cache performance. When in doubt, <strong>profile first</strong> — <code>perf stat</code> on Linux, Instruments on macOS, and VTune on Intel CPUs can reveal cache miss rates.
+    </div>
+
+    <h3>Summary: Key Takeaways</h3>
+    <div class="mapping-grid">
+      <div class="map-card"><h4>🏗 Structure</h4><p>L1/L2/L3 hierarchy bridges the speed gap between CPU and RAM. Each level sacrifices size for speed.</p></div>
+      <div class="map-card"><h4>🎯 Locality</h4><p>Programs exhibit temporal and spatial locality. Cache exploits both to serve most accesses at low latency.</p></div>
+      <div class="map-card"><h4>🗺 Mapping</h4><p>Modern CPUs use N-way set-associative caches — a balance between direct-mapped simplicity and fully-associative flexibility.</p></div>
+      <div class="map-card"><h4>♻ Replacement</h4><p>LRU and its approximations dominate. Replacement policy can significantly affect hit rate in working-set scenarios.</p></div>
+      <div class="map-card"><h4>✏ Write</h4><p>Write-back with write-allocate is most common. Dirty bits track modified lines. Write-through is used in simpler systems.</p></div>
+      <div class="map-card"><h4>🔗 Coherence</h4><p>MESI and its variants ensure multi-core systems see a consistent memory view. False sharing is a common pitfall in parallel code.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="wrapper">
+    <a class="next-article" href="#">
+      <div>
+        <div class="na-label">Next in the series</div>
+        <div class="na-title">Virtual Memory & Paging →</div>
+      </div>
+    </a>
+    <p style="color:var(--muted);font-size:12px;margin:0;">Computer Architecture Series · Part 1 of 12 · Published 2026</p>
+  </div>
+</footer>
+
+<script>
+// Pyramid layer info
+const layerInfo = {
+  reg: "Registers: Built directly into the CPU die. Sub-nanosecond access. Holds only the data currently being operated on — a few dozen 64-bit values.",
+  l1: "L1 Cache: The first and fastest level. Separate I-cache and D-cache, each typically 32–64 KB. Access in 1–4 CPU cycles — essentially as fast as the pipeline itself.",
+  l2: "L2 Cache: Unified (instructions + data). Larger backstop for L1. Usually per-core. Access in ~4–12 cycles. Modern Apple Silicon uses very large L2s (12–16 MB per cluster).",
+  l3: "L3 Cache (LLC): Shared across all cores. The last cache before main memory. Acts as a communication hub between cores via the coherence protocol.",
+  ram: "Main Memory (DRAM): Gigabytes of dynamic RAM. ~60–100 ns latency — roughly 100× slower than L1. The memory latency bottleneck that caches exist to hide.",
+  ssd: "SSD / NVMe: Persistent flash storage. ~50–200 µs latency. 1,000× slower than RAM. The OS uses it as swap space when RAM is exhausted.",
+  hdd: "HDD / Network: Mechanical disk or remote storage. 5–20 ms for HDDs. 10–100 ms+ for network. Millions of times slower than L1 cache."
+};
+
+function showLayer(id) {
+  const el = document.getElementById('layer-info');
+  el.style.opacity = 0;
+  setTimeout(() => {
+    el.textContent = layerInfo[id] || '';
+    el.style.opacity = 1;
+  }, 150);
+}
+
+// LRU cache simulator
+let simCache = [];
+const CACHE_SIZE = 4;
+let simHits = 0, simMisses = 0;
+
+function resetSim() {
+  simCache = [];
+  simHits = 0; simMisses = 0;
+  updateDisplay([]);
+  document.getElementById('sim-log').textContent = 'Enter addresses above and click Run.';
+  document.getElementById('hit-count').textContent = '0';
+  document.getElementById('miss-count').textContent = '0';
+  document.getElementById('hit-rate').textContent = '—';
+}
+
+function updateDisplay(highlights) {
+  const el = document.getElementById('cache-display');
+  el.innerHTML = '';
+  for (let i = 0; i < CACHE_SIZE; i++) {
+    const val = simCache[i] !== undefined ? simCache[i] : null;
+    let cls = val === null ? 'empty' : 'fill';
+    if (highlights[i] === 'hit') cls = 'hit';
+    if (highlights[i] === 'miss') cls = 'miss';
+    el.innerHTML += `<div class="cache-slot ${cls}">
+      <span class="slot-label">Slot ${i}</span>
+      <span class="slot-val">${val !== null ? val : '—'}</span>
+    </div>`;
+  }
+}
+
+async function runSim() {
+  const addrs = document.getElementById('addr-input').value.trim().split(/\s+/).map(Number).filter(n => !isNaN(n));
+  if (!addrs.length) return;
+  simCache = []; simHits = 0; simMisses = 0;
+  const log = document.getElementById('sim-log');
+  log.textContent = '';
+
+  for (let addr of addrs) {
+    const idx = simCache.indexOf(addr);
+    const highlights = {};
+    if (idx !== -1) {
+      // Hit
+      simHits++;
+      highlights[idx] = 'hit';
+      simCache.splice(idx, 1);
+      simCache.unshift(addr);
+      log.textContent += `→ ${addr}: HIT (slot ${idx})\n`;
+    } else {
+      // Miss
+      simMisses++;
+      let evicted = null;
+      if (simCache.length >= CACHE_SIZE) {
+        evicted = simCache.pop();
+      }
+      simCache.unshift(addr);
+      highlights[0] = 'miss';
+      log.textContent += `→ ${addr}: MISS${evicted !== null ? ` (evicted ${evicted})` : ''}\n`;
+    }
+
+    updateDisplay(highlights);
+    document.getElementById('hit-count').textContent = simHits;
+    document.getElementById('miss-count').textContent = simMisses;
+    const total = simHits + simMisses;
+    document.getElementById('hit-rate').textContent = total ? Math.round(simHits/total*100) + '%' : '—';
+    log.scrollTop = log.scrollHeight;
+    await new Promise(r => setTimeout(r, 400));
+  }
+}
+</script>
+</body>
+</html>
